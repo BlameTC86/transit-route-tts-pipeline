@@ -1,68 +1,147 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Transit Route Emulator</title>
+    <title>Transit Route Emulator — OSRM & TTS</title>
+    <link rel="stylesheet" href="https://unpkg.com" />
     <style>
-        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; }
-        .container { max-width: 1200px; margin: 0 auto; }
-        .header { text-align: center; margin-bottom: 30px; }
-        .map-container { height: 500px; border: 2px solid #ccc; margin-bottom: 20px; }
-        .controls { display: flex; gap: 10px; margin-bottom: 20px; }
-        .btn { padding: 10px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
-        .btn:hover { background: #0056b3; }
-        .info-panel { background: #f8f9fa; padding: 20px; border-radius: 4px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; max-width: 960px; margin: 24px auto; padding: 0 16px; background: #f4f6f9; color: #1f2937; }
+        .header { text-align: center; margin-bottom: 20px; }
+        .header h1 { margin: 0 0 6px; font-size: 26px; color: #111827; }
+        .header p { margin: 0; color: #6b7280; font-size: 15px; }
+        #map { height: 440px; width: 100%; border-radius: 10px; border: 1px solid #d1d5db; box-shadow: 0 4px 12px rgba(0,0,0,0.06); background: #e5e7eb; }
+        .controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+        button { padding: 10px 18px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.15s; color: #fff; }
+        .btn-load { background: #2563eb; } .btn-load:hover { background: #1d4ed8; }
+        .btn-start { background: #059669; } .btn-start:hover { background: #047857; }
+        .btn-stop { background: #dc2626; } .btn-stop:hover { background: #b91c1c; }
+        .btn-audio { background: #7c3aed; } .btn-audio:hover { background: #6d28d9; }
+        .panel { background: #fff; padding: 18px 20px; border-radius: 10px; border: 1px solid #e5e7eb; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+        .panel h3 { margin: 0 0 12px; font-size: 17px; border-bottom: 1px solid #f3f4f6; padding-bottom: 8px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; font-size: 14px; }
+        .item span { display: block; color: #6b7280; font-size: 12px; text-transform: uppercase; }
+        .item strong { font-size: 15px; color: #111827; }
+        .progress-bar { width: 100%; height: 8px; background: #e5e7eb; border-radius: 4px; margin-top: 14px; overflow: hidden; }
+        .progress-fill { height: 100%; width: 0%; background: #2563eb; transition: width 0.3s; }
+        .bus-icon { font-size: 24px; text-align: center; line-height: 28px; }
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>Transit Route Emulator</h1>
-            <p>Visualize and test transit routes with audio announcements</p>
-        </div>
-        
-        <div id="map" class="map-container">
-            <!-- Map will be loaded here -->
-        </div>
-        
-        <div class="controls">
-            <button class="btn" onclick="loadSampleRoute()">Load Sample Route</button>
-            <button class="btn" onclick="startSimulation()">Start Simulation</button>
-            <button class="btn" onclick="stopSimulation()">Stop</button>
-            <button class="btn" onclick="testAudio()">Test Audio</button>
-        </div>
-        
-        <div class="info-panel">
-            <h3>Route Information</h3>
-            <p><strong>Status:</strong> <span id="status">Ready</span></p>
-            <p><strong>Current Stop:</strong> <span id="currentStop">-</span></p>
-            <p><strong>Next Stop:</strong> <span id="nextStop">-</span></p>
-            <p><strong>Progress:</strong> <span id="progress">0%</span></p>
-        </div>
+    <div class="header">
+        <h1>Transit Route Emulator</h1>
+        <p>Интерактивная визуализация маршрута, геозон остановок и голосового автоинформатора (TTS)</p>
     </div>
-    
+
+    <div id="map"></div>
+
+    <div class="controls">
+        <button class="btn-load" onclick="loadSampleRoute()">1. Загрузить демо-маршрут</button>
+        <button class="btn-start" onclick="startSimulation()">2. Запустить движение</button>
+        <button class="btn-stop" onclick="stopSimulation()">Стоп</button>
+        <button class="btn-audio" onclick="testAudio()">Тест автоинформатора (TTS)</button>
+    </div>
+
+    <div class="panel">
+        <h3>Телеметрия бортового комплекса</h3>
+        <div class="grid">
+            <div class="item"><span>Статус системы</span><strong id="status">Ожидание загрузки маршрута</strong></div>
+            <div class="item"><span>Текущая остановка</span><strong id="currentStop">—</strong></div>
+            <div class="item"><span>Следующая остановка</span><strong id="nextStop">—</strong></div>
+            <div class="item"><span>Пройдено маршрута</span><strong id="progressText">0%</strong></div>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressBar"></div></div>
+    </div>
+
+    <script src="https://unpkg.com"></script>
     <script>
+        const map = L.map('map').setView([55.7558, 37.6176], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        const sampleRoute = [
+            { name: "Центральный вокзал", coords: [55.7520, 37.6156], audio: "Остановка: Центральный вокзал. Следующая остановка — Торговый центр." },
+            { name: "Торговый центр", coords: [55.7585, 37.6220], audio: "Остановка: Торговый центр. Следующая остановка — Университетский проспект." },
+            { name: "Университетский проспект", coords: [55.7640, 37.6310], audio: "Остановка: Университетский проспект. Следующая остановка — Городской парк." },
+            { name: "Городской парк", coords: [55.7695, 37.6245], audio: "Остановка: Городской парк. Следующая остановка — Автопарк, конечная." },
+            { name: "Автопарк (Конечная)", coords: [55.7740, 37.6120], audio: "Конечная остановка: Автопарк. Пожалуйста, не забывайте свои вещи." }
+        ];
+
+        let routeLine = null, stopMarkers = [], busMarker = null, timer = null, step = 0, loaded = false;
+        const busIcon = L.divIcon({ className: 'bus-icon', html: '🚌', iconSize:, iconAnchor: [14, 14] });
+
+        function speak(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const msg = new SpeechSynthesisUtterance(text);
+                msg.lang = 'ru-RU';
+                window.speechSynthesis.speak(msg);
+            }
+        }
+
         function loadSampleRoute() {
-            document.getElementById('status').textContent = 'Sample route loaded';
-            document.getElementById('currentStop').textContent = 'Central Station';
-            document.getElementById('nextStop').textContent = 'Shopping Mall';
-            console.log('Sample route data loaded');
+            stopSimulation();
+            if (routeLine) map.removeLayer(routeLine);
+            stopMarkers.forEach(m => map.removeLayer(m));
+            if (busMarker) map.removeLayer(busMarker);
+            stopMarkers = [];
+
+            const latlngs = sampleRoute.map(s => s.coords);
+            routeLine = L.polyline(latlngs, { color: '#2563eb', weight: 5, opacity: 0.8 }).addTo(map);
+
+            sampleRoute.forEach((s, i) => {
+                const m = L.circleMarker(s.coords, { radius: 7, color: '#1d4ed8', fillColor: '#fff', fillOpacity: 1, weight: 3 })
+                    .bindPopup(`<b>Остановка №${i + 1}:</b> ${s.name}`).addTo(map);
+                stopMarkers.push(m);
+            });
+
+            busMarker = L.marker(sampleRoute[0].coords, { icon: busIcon }).addTo(map);
+            map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+
+            loaded = true; step = 0;
+            document.getElementById('status').innerText = 'Маршрут загружен (5 остановок)';
+            document.getElementById('currentStop').innerText = sampleRoute[0].name;
+            document.getElementById('nextStop').innerText = sampleRoute[1].name;
+            document.getElementById('progressText').innerText = '0%';
+            document.getElementById('progressBar').style.width = '0%';
         }
-        
+
         function startSimulation() {
-            document.getElementById('status').textContent = 'Simulation running';
-            console.log('Simulation started');
+            if (!loaded) loadSampleRoute();
+            if (timer) return;
+            document.getElementById('status').innerText = 'Движение по маршруту...';
+            speak(sampleRoute[step].audio);
+
+            timer = setInterval(() => {
+                step++;
+                if (step >= sampleRoute.length) {
+                    stopSimulation();
+                    document.getElementById('status').innerText = 'Рейс завершен';
+                    return;
+                }
+                const stop = sampleRoute[step];
+                const next = sampleRoute[step + 1] ? sampleRoute[step + 1].name : 'Конечная';
+                const pct = Math.round((step / (sampleRoute.length - 1)) * 100);
+
+                busMarker.setLatLng(stop.coords);
+                map.panTo(stop.coords);
+                document.getElementById('currentStop').innerText = stop.name;
+                document.getElementById('nextStop').innerText = next;
+                document.getElementById('progressText').innerText = pct + '%';
+                document.getElementById('progressBar').style.width = pct + '%';
+                speak(stop.audio);
+            }, 2500);
         }
-        
+
         function stopSimulation() {
-            document.getElementById('status').textContent = 'Simulation stopped';
-            console.log('Simulation stopped');
+            if (timer) { clearInterval(timer); timer = null; }
+            if (loaded) document.getElementById('status').innerText = 'Остановлено';
         }
-        
+
         function testAudio() {
-            console.log('Audio test triggered');
-            alert('Audio announcement: "Next stop: Central Station"');
+            speak("Проверка бортового автоинформатора. Система работает в штатном режиме.");
+            document.getElementById('status').innerText = 'Воспроизведение тестового сообщения...';
         }
     </script>
 </body>
