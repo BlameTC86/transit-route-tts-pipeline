@@ -1,0 +1,58 @@
+{
+  "generated": "2026-12-07T10:00:00Z",
+  "source": "transit-route-tts-pipeline v1.0",
+  "stats": {
+    "totalRoutes": 2,
+    "processedRoutes": 2,
+    "totalStops": 5,
+    "totalAudioFiles": 5
+  },
+  "routes": [
+    {
+      "num": "1",
+      "name": "City Center Loop",
+      "dirs": [
+        {
+          "label": "Clockwise",
+          "path": [
+            [
+              55.7558,
+              37.6176
+            ],
+            [
+              55.756,
+              37.624
+            ],
+            [
+              55.752,
+              37.61
+            ]
+          ],
+          "stops": [
+            {
+              "name": "Central Station",
+              "lat": 55.7558,
+              "lon": 37.6176,
+              "sound": "stop_central.wav",
+              "radius": 50
+            },
+            {
+              "name": "Shopping Mall",
+              "lat": 55.756,
+              "lon": 37.624,
+              "sound": "stop_mall.wav",
+              "radius": 45
+            },
+            {
+              "name": "City Library",
+              "lat": 55.752,
+              "lon": 37.61,
+              "sound": "stop_library.wav",
+              "radius": 60
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

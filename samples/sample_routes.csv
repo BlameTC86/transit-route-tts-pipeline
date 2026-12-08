@@ -1,0 +1,6 @@
+route_num,route_name,direction,stop_name,stop_lat,stop_lon,radius_m,course_deg,sound_file
+1,"City Center Loop","Clockwise","Central Station",55.7558,37.6176,50,0,stop_central.wav
+1,"City Center Loop","Clockwise","Shopping Mall",55.7560,37.6240,45,90,stop_mall.wav
+1,"City Center Loop","Clockwise","City Library",55.7520,37.6100,60,180,stop_library.wav
+2,"Express Route","North-South","North Terminal",55.8500,37.6500,70,0,stop_north.wav
+2,"Express Route","North-South","South Terminal",55.7000,37.6000,65,180,stop_south.wav

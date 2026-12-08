@@ -1,0 +1,12 @@
+{
+  "osrm": {
+    "server": "http://router.project-osrm.org",
+    "timeout": 30
+  },
+  "tts": {
+    "model": "silero_tts",
+    "language": "ru",
+    "speaker": "aidar",
+    "output_dir": "./output/audio"
+  }
+}
